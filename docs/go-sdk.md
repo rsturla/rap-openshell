@@ -99,4 +99,12 @@ OpenShell gateway and shows how to join the two journals.
 
 ## Verify SDK changes
 
-Run `go test -race ./...` and `go vet ./...` from the repository root.
+Run the SDK tests from the repository root and build the example from its
+own module:
+
+```sh
+go test -race ./...
+go vet ./...
+go -C examples/go-agent vet ./...
+go -C examples/go-agent build .
+```

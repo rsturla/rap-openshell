@@ -5,6 +5,9 @@ tool and correlate its audit events with the Rust server journal. The Go
 process dispatches tools and serves callbacks. The Rust server manages the
 sandbox lifecycle.
 
+The example has its own Go module. Its `replace` directive points to the SDK
+in this checkout, so you can run it before publishing an SDK release.
+
 ## Run it
 
 Terminal 1, start the Rust tool server:
