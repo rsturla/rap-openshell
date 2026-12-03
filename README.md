@@ -133,9 +133,9 @@ OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example agent --feature
 
 ### Go agent loop
 
-The RAP seam is HTTP/JSON, so the agent loop can be Go while the sandbox
-lifecycle stays in Rust. The Go process calls `/invoke`, serves the callback
-URL, and never touches OpenShell.
+The [Go SDK](docs/go-sdk.md) connects Go tools to the RAP server and journals
+agent tool activity through a shared dispatcher. The Rust server manages the
+OpenShell sandbox lifecycle.
 
 ```shell
 # Terminal 1

@@ -1,11 +1,9 @@
 # Go agent loop against the Rust RAP server
 
-This example keeps the OpenShell lifecycle in Rust and writes the agent loop in
-Go. The Go process calls the RAP endpoints over HTTP/JSON and serves the
-callback URL. It never touches OpenShell and needs no Go OpenShell SDK.
-
-Use this shape when the agent loop is written in Go but the team wants the
-tested lease, idle, restart, and journal behavior from `openshell-session`.
+This example uses the [Go SDK](../../docs/go-sdk.md) to run an agent-facing
+tool and correlate its audit events with the Rust server journal. The Go
+process dispatches tools and serves callbacks. The Rust server manages the
+sandbox lifecycle.
 
 ## Run it
 
@@ -27,7 +25,6 @@ go run .
 Expected output:
 
 ```text
-ack: 200 OK
 event final=false: go-agent-ok
 event final=true: [exit 0]
 result:
@@ -51,7 +48,7 @@ exercise the network example instead.
 ## Trace a tool call across the two journals
 
 The dispatcher runs `check_workspace` by name. The tool calls
-`call.invoke` with a RAP operation and its arguments, then checks the result.
+`call.Invoke` with a RAP operation and its arguments, then checks the result.
 The dispatcher and RAP client record the
 lifecycle automatically:
 
@@ -81,21 +78,8 @@ jq -c --arg id "$rap_id" 'select(.id == $id)' rap-journal.jsonl
 The Go file stores tool names, IDs, and outcomes. The server file holds the
 sandbox operation's arguments and result. The Go example syncs each event
 before proceeding. A journal write failure before dispatch prevents the
-request. The example assumes one writer and sequential tool calls per agent
-journal file. Agent recovery, repair after an interrupted write, and retention are outside
+request. Use one open journal per file. Agent recovery, repair after an interrupted write, and retention are outside
 the scope of the example. The Rust server handles recovery for the sandbox call.
 
-## Go OpenShell SDK
-
-The Go SDK can create sandboxes itself:
-
-```go
-client, _ := v1.NewClient(v1.Config{Address: gateway, Auth: v1.StaticToken(token)})
-sandbox, _ := client.Sandboxes().Create(ctx, "default", name, &v1.SandboxSpec{
-    Template: &v1.SandboxTemplate{Image: "curlimages/curl:8.10.1"},
-})
-```
-
-That path replaces `openshell-session`: it must also implement generations,
-adoption by label, idle stop, start on demand, journaling, and cancellation.
-This example avoids that duplication.
+See the [Go SDK guide](../../docs/go-sdk.md) to wire the same dispatcher into
+your own runtime.

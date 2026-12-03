@@ -18,30 +18,24 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/rsturla/rap-openshell/sdk/go/agent"
+	"github.com/rsturla/rap-openshell/sdk/go/rap"
 )
 
 const (
 	defaultRapURL = "http://127.0.0.1:3001"
 	marker        = "go-agent-ok"
 )
-
-type callback struct {
-	Type       string `json:"type"`
-	GroupID    string `json:"group_id"`
-	ID         string `json:"id"`
-	ToolCallID string `json:"tool_call_id"`
-	Text       string `json:"text"`
-	Final      *bool  `json:"final"`
-}
 
 func main() {
 	if err := run(); err != nil {
@@ -53,7 +47,7 @@ func main() {
 func run() (runErr error) {
 	base := strings.TrimRight(env("RAP_URL", defaultRapURL), "/")
 	token := os.Getenv("RAP_TOKEN")
-	journal, err := os.OpenFile(env("AGENT_JOURNAL", "agent-journal.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	journal, err := agent.OpenJournal(env("AGENT_JOURNAL", "agent-journal.jsonl"))
 	if err != nil {
 		return fmt.Errorf("open agent journal: %w", err)
 	}
@@ -67,63 +61,48 @@ func run() (runErr error) {
 	if err != nil {
 		return err
 	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	callbacks := make(chan callback, 16)
+	client, err := rap.NewClient(rap.Config{
+		Endpoint:    base + "/invoke",
+		CallbackURL: "http://" + listener.Addr().String() + "/callback",
+		BearerToken: token,
+		OnSubscription: func(event rap.Callback) {
+			fmt.Printf("event final=%t: %s\n", event.Final, event.Text)
+		},
+	})
+	if err != nil {
+		_ = listener.Close()
+		return err
+	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /callback", func(writer http.ResponseWriter, request *http.Request) {
-		defer request.Body.Close()
-		body, err := io.ReadAll(io.LimitReader(request.Body, 4<<20))
-		if err != nil {
-			http.Error(writer, "cannot read callback", http.StatusBadRequest)
-			return
-		}
-		var message callback
-		if err := json.Unmarshal(body, &message); err != nil {
-			http.Error(writer, "cannot decode callback", http.StatusBadRequest)
-			return
-		}
-		select {
-		case callbacks <- message:
-			writer.WriteHeader(http.StatusNoContent)
-		default:
-			http.Error(writer, "callback queue is full", http.StatusServiceUnavailable)
-		}
-	})
+	mux.Handle("/callback", client)
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		_ = server.Serve(listener)
 	}()
 	defer func() {
-		_ = server.Shutdown(context.Background())
+		_ = server.Close()
 	}()
 
-	rap := &rapClient{
-		baseURL:         base,
-		token:           token,
-		http:            &http.Client{Timeout: 30 * time.Second},
-		callbackURL:     fmt.Sprintf("http://127.0.0.1:%d/callback", port),
-		callbacks:       callbacks,
-		callbackTimeout: 2 * time.Minute,
+	dispatcher := agent.NewDispatcher(client, journal.Observe)
+	threadID := "go-thread-" + rand.Text()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	if err := dispatcher.Run(ctx, threadID, "check_workspace", checkWorkspace); err != nil {
+		return err
 	}
-	runner := newToolRunner(rap, func(event toolEvent) error {
-		return appendToolRecord(journal, event)
-	})
-	defer func() {
-		if rap.acknowledged {
-			closeThread(base, token, runner.threadID)
-		}
-	}()
-	return runner.run("check_workspace", checkWorkspace)
+	closeThread(base, token, threadID)
+	return nil
 }
 
-func checkWorkspace(call toolCall) error {
-	result, err := call.invoke("openshell_exec", map[string][]string{"command": {"sh", "-c", "printf " + marker}})
+func checkWorkspace(ctx context.Context, call agent.Call) error {
+	result, err := call.Invoke(ctx, "openshell_exec", map[string][]string{"command": {"sh", "-c", "printf " + marker}})
 	if err != nil {
 		return err
 	}
-	fmt.Printf("result:\n%s\n", result)
-	if !strings.Contains(result, marker) || !strings.HasSuffix(result, "\n[exit 0]") {
+	fmt.Printf("result:\n%s\n", result.Text)
+	if !strings.Contains(result.Text, marker) || !strings.HasSuffix(result.Text, "\n[exit 0]") {
 		return fmt.Errorf("check_workspace did not complete successfully")
 	}
 	return nil
