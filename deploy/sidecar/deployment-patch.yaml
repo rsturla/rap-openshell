@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+spec:
+  replicas: 1
+  strategy:
+    $patch: replace
+    type: Recreate
+  template:
+    spec:
+      containers:
+        - name: rap-openshell
+          image: localhost/rap-openshell:dev
+          imagePullPolicy: IfNotPresent
+          args: [serve]
+          env:
+            - name: RAP_OPENSHELL_BIND
+              value: 127.0.0.1:3001
+            - name: RAP_OPENSHELL_BASE_URL
+              value: http://127.0.0.1:3001
+            - name: OPENSHELL_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: openshell-gateway
+                  key: endpoint
+            - name: OPENSHELL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openshell-gateway
+                  key: token
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: rap-journal
+              mountPath: /var/lib/rap-openshell
+      volumes:
+        - name: rap-journal
+          persistentVolumeClaim:
+            claimName: rap-openshell-sidecar-journal

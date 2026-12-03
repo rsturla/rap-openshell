@@ -70,6 +70,12 @@ Registration with Infinity:
 }
 ```
 
+## Deployment
+
+See [deployment instructions](deploy/README.md) for the Red Hat Hardened Images
+Containerfile, a standalone Kustomize base, and a sidecar component for an
+existing agent Deployment.
+
 ## Network access, providers, and custom images
 
 A sandbox starts with no outbound network access. Manage the three layers from

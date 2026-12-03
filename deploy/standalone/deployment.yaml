@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rap-openshell
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rap-openshell
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rap-openshell
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rap-openshell
+          image: localhost/rap-openshell:dev
+          imagePullPolicy: IfNotPresent
+          args: [serve, --callback-allowed-host, "$(RAP_CALLBACK_HOST)"]
+          envFrom:
+            - configMapRef:
+                name: rap-openshell
+          env:
+            - name: RAP_OPENSHELL_BIND
+              value: 0.0.0.0:3001
+            - name: RAP_OPENSHELL_BEARER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rap-openshell-auth
+                  key: bearer-token
+            - name: OPENSHELL_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: openshell-gateway
+                  key: endpoint
+            - name: OPENSHELL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: openshell-gateway
+                  key: token
+          ports:
+            - name: http
+              containerPort: 3001
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: rap-journal
+              mountPath: /var/lib/rap-openshell
+      volumes:
+        - name: rap-journal
+          persistentVolumeClaim:
+            claimName: rap-openshell-journal
