@@ -7,7 +7,7 @@
 // Run the Rust server first:
 //
 //	cargo run --features cli --bin rap-openshell -- serve \
-//	  --gateway demo --base-url http://127.0.0.1:3001
+//	  --gateway demo --base-url http://127.0.0.1:3001 --journal ./examples/go-agent/rap-journal.jsonl
 //
 // Then run this program:
 //
@@ -18,40 +18,24 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/rsturla/rap-openshell/sdk/go/agent"
+	"github.com/rsturla/rap-openshell/sdk/go/rap"
 )
 
 const (
 	defaultRapURL = "http://127.0.0.1:3001"
 	marker        = "go-agent-ok"
 )
-
-type invocation struct {
-	Operation       string          `json:"operation"`
-	Arguments       json.RawMessage `json:"arguments"`
-	ID              string          `json:"id"`
-	CallID          *string         `json:"call_id"`
-	CallbackURL     string          `json:"callback_url"`
-	GroupID         string          `json:"group_id"`
-	UserID          *string         `json:"user_id,omitempty"`
-	ThreadAncestors []string        `json:"thread_ancestors,omitempty"`
-}
-
-type callback struct {
-	Type       string `json:"type"`
-	GroupID    string `json:"group_id"`
-	ID         string `json:"id"`
-	ToolCallID string `json:"tool_call_id"`
-	Text       string `json:"text"`
-	Final      *bool  `json:"final"`
-}
 
 func main() {
 	if err := run(); err != nil {
@@ -60,99 +44,68 @@ func main() {
 	}
 }
 
-func run() error {
+func run() (runErr error) {
 	base := strings.TrimRight(env("RAP_URL", defaultRapURL), "/")
 	token := os.Getenv("RAP_TOKEN")
+	journal, err := agent.OpenJournal(env("AGENT_JOURNAL", "agent-journal.jsonl"))
+	if err != nil {
+		return fmt.Errorf("open agent journal: %w", err)
+	}
+	defer func() {
+		if err := journal.Close(); err != nil {
+			runErr = errors.Join(runErr, fmt.Errorf("close agent journal: %w", err))
+		}
+	}()
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err
 	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	callbacks := make(chan callback, 16)
+	client, err := rap.NewClient(rap.Config{
+		Endpoint:    base + "/invoke",
+		CallbackURL: "http://" + listener.Addr().String() + "/callback",
+		BearerToken: token,
+		OnSubscription: func(event rap.Callback) {
+			fmt.Printf("event final=%t: %s\n", event.Final, event.Text)
+		},
+	})
+	if err != nil {
+		_ = listener.Close()
+		return err
+	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/callback", func(writer http.ResponseWriter, request *http.Request) {
-		defer request.Body.Close()
-		body, err := io.ReadAll(io.LimitReader(request.Body, 4<<20))
-		if err != nil {
-			http.Error(writer, "cannot read callback", http.StatusBadRequest)
-			return
-		}
-		var message callback
-		if err := json.Unmarshal(body, &message); err != nil {
-			http.Error(writer, "cannot decode callback", http.StatusBadRequest)
-			return
-		}
-		callbacks <- message
-		writer.WriteHeader(http.StatusNoContent)
-	})
+	mux.Handle("/callback", client)
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		_ = server.Serve(listener)
 	}()
 	defer func() {
-		_ = server.Shutdown(context.Background())
+		_ = server.Close()
 	}()
 
-	now := time.Now().UnixNano()
-	callID := fmt.Sprintf("go-call-%d", now)
-	threadID := fmt.Sprintf("go-thread-%d", now)
-	call := invocation{
-		Operation:   "openshell_exec",
-		Arguments:   json.RawMessage(`{"command":["sh","-c","printf ` + marker + `"]}`),
-		ID:          callID,
-		CallbackURL: fmt.Sprintf("http://127.0.0.1:%d/callback", port),
-		GroupID:     threadID,
-	}
-	body, err := json.Marshal(call)
-	if err != nil {
-		return err
-	}
+	dispatcher := agent.NewDispatcher(client, journal.Observe)
+	threadID := "go-thread-" + rand.Text()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
 
-	request, err := http.NewRequest(http.MethodPost, base+"/invoke", bytes.NewReader(body))
-	if err != nil {
+	if err := dispatcher.Run(ctx, threadID, "check_workspace", checkWorkspace); err != nil {
 		return err
 	}
-	request.Header.Set("content-type", "application/json")
-	if token != "" {
-		request.Header.Set("authorization", "Bearer "+token)
-	}
-	client := &http.Client{Timeout: 30 * time.Second}
-	response, err := client.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	ack, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("invoke returned %s: %s", response.Status, ack)
-	}
-	fmt.Printf("ack: %s\n", response.Status)
+	closeThread(base, token, threadID)
+	return nil
+}
 
-	deadline := time.After(2 * time.Minute)
-	for {
-		select {
-		case message := <-callbacks:
-			switch message.Type {
-			case "subscription_event":
-				final := message.Final != nil && *message.Final
-				fmt.Printf("event final=%t: %s\n", final, message.Text)
-			case "tool_result":
-				if message.ID != callID {
-					continue
-				}
-				fmt.Printf("result:\n%s\n", message.Text)
-				closeThread(base, token, threadID)
-				if !strings.Contains(message.Text, marker) {
-					return fmt.Errorf("result did not contain %q", marker)
-				}
-				return nil
-			}
-		case <-deadline:
-			return fmt.Errorf("timed out waiting for the tool result")
-		}
+func checkWorkspace(ctx context.Context, call agent.Call) error {
+	result, err := call.Invoke(ctx, "openshell_exec", map[string][]string{"command": {"sh", "-c", "printf " + marker}})
+	if err != nil {
+		return err
 	}
+	fmt.Printf("result:\n%s\n", result.Text)
+	if !strings.Contains(result.Text, marker) || !strings.HasSuffix(result.Text, "\n[exit 0]") {
+		return fmt.Errorf("check_workspace did not complete successfully")
+	}
+	return nil
 }
 
 func closeThread(base, token, threadID string) {
