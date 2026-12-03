@@ -2,8 +2,7 @@ FROM registry.access.redhat.com/hi/rust:latest-builder AS build
 
 USER 0
 WORKDIR /src
-COPY Cargo.toml Cargo.lock ./
-COPY crates/ crates/
+COPY . .
 RUN CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --release --locked \
       --package rap-openshell --bin rap-openshell --features cli,sigv4 && \
     install -D -m 0755 target/release/rap-openshell /out/rap-openshell && \

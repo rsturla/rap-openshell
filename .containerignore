@@ -1,4 +1,13 @@
-.git
-target
-.env
-.env.*
+**
+!Cargo.toml
+!Cargo.lock
+!crates/
+!crates/**
+!sdk/
+!sdk/rust/
+!sdk/rust/**
+!examples/
+!examples/rust-agent/
+!examples/rust-agent/**
+**/target/
+**/*.jsonl
