@@ -3,7 +3,7 @@
 //!
 //! ```shell
 //! OPENSHELL_TEST_GATEWAY=demo \
-//!   cargo run -p infinity-openshell --example live_policy --features bootstrap
+//!   cargo run -p rap-openshell --example live_policy --features bootstrap
 //! ```
 //!
 //! The policy applies to every sandbox this runtime creates. Use a separate

@@ -2,17 +2,17 @@
 //! as interrupted on the next start.
 //!
 //! ```shell
-//! cargo run -p infinity-openshell --example journal_recovery
+//! cargo run -p rap-openshell --example journal_recovery
 //! ```
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use infinity_openshell::{
-    CallbackClient, CallbackError, FileJournal, Journal, ServerConfig, router_with_callback,
-};
 use openshell_session::fake::FakeGateway;
 use openshell_session::{GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId};
+use rap_openshell::{
+    CallbackClient, CallbackError, FileJournal, Journal, ServerConfig, router_with_callback,
+};
 use rap_protocol::{
     ProviderCallId, RapCallback, RapInvocation, RapToolResult, ThreadId, ToolCallId,
 };

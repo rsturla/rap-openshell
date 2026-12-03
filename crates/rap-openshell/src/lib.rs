@@ -13,7 +13,7 @@
 //! ```no_run
 //! use std::sync::Arc;
 //! use openshell_session::{GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId};
-//! use infinity_openshell::{InboundAuth, ServerConfig};
+//! use rap_openshell::{InboundAuth, ServerConfig};
 //!
 //! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 //! let gateway = GatewayConfig::new(
@@ -29,7 +29,7 @@
 //! );
 //! config.inbound_auth = InboundAuth::Bearer { token: "shared-secret".to_owned() };
 //! config.journal_path = Some("journal.jsonl".into());
-//! let app = infinity_openshell::router(runtime, config).await?;
+//! let app = rap_openshell::router(runtime, config).await?;
 //!
 //! let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
 //! axum::serve(listener, app).await?;
@@ -59,8 +59,8 @@ pub use toolset::manifest;
 /// Apply the Infinity label policy to a session runtime configuration.
 ///
 /// `openshell-session` is product-neutral. The Infinity adapter owns the
-/// `infinity.hydro.run/*` labels and the `infinity-openshell` managed-by value
-/// that allow a restarted runtime to adopt retained sandboxes.
+/// `infinity.hydro.run/*` labels and the legacy `infinity-openshell`
+/// managed-by value so restarted runtimes can adopt retained sandboxes.
 pub fn configure_labels(config: &mut openshell_session::RuntimeConfig) {
     config.label_prefix = "infinity.hydro.run".to_owned();
     config.managed_by = "infinity-openshell".to_owned();

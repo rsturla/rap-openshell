@@ -5,7 +5,7 @@
 //!
 //! ```shell
 //! OPENSHELL_TEST_GATEWAY=demo \
-//!   cargo run -p infinity-openshell --example snapshot_local --features bootstrap
+//!   cargo run -p rap-openshell --example snapshot_local --features bootstrap
 //! ```
 
 use std::path::{Path, PathBuf};

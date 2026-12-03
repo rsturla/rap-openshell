@@ -6,7 +6,7 @@
 //
 // Run the Rust server first:
 //
-//	cargo run --features cli --bin infinity-openshell -- serve \
+//	cargo run --features cli --bin rap-openshell -- serve \
 //	  --gateway demo --base-url http://127.0.0.1:3001
 //
 // Then run this program:

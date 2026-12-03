@@ -1,3 +1,3 @@
-module infinity-openshell/go-agent
+module rap-openshell/go-agent
 
 go 1.25

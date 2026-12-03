@@ -29,7 +29,7 @@ fn live_config(gateway_name: &str) -> RuntimeConfig {
         "default",
         GatewayAuth::OidcSource { source },
     ));
-    infinity_openshell::configure_labels(&mut config);
+    rap_openshell::configure_labels(&mut config);
     config.lifecycle.idle_after = Duration::from_secs(300);
     config.lifecycle.retain_for = Duration::from_secs(3600);
     config.lifecycle.ready_timeout = Duration::from_secs(120);
@@ -102,11 +102,11 @@ async fn live_rap_exec_read_and_close() {
         .await
         .expect("bind the RAP server");
     let port = listener.local_addr().expect("local address").port();
-    let config = infinity_openshell::ServerConfig::ephemeral(
+    let config = rap_openshell::ServerConfig::ephemeral(
         Url::parse(&format!("http://127.0.0.1:{port}")).expect("base URL"),
         TenantId::new("live").expect("tenant"),
     );
-    let app = infinity_openshell::router(runtime, config)
+    let app = rap_openshell::router(runtime, config)
         .await
         .expect("build the RAP router");
     tokio::spawn(async move {

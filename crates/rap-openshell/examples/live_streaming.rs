@@ -1,17 +1,17 @@
 //! Live streaming: subscription events while a command runs.
 //!
 //! ```shell
-//! OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_streaming --features bootstrap
+//! OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_streaming --features bootstrap
 //! ```
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use infinity_openshell::{ServerConfig, configure_labels};
 use openshell_session::{
     BootstrapTokenSource, GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId,
 };
 use rap_client::callback_server::start_callback_channel;
+use rap_openshell::{ServerConfig, configure_labels};
 use rap_protocol::{ProviderCallId, RapCallback, RapInvocation, ThreadId, ToolCallId};
 use url::Url;
 
@@ -46,7 +46,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         TenantId::new("example")?,
     );
     config.stream_interval = Duration::from_secs(1);
-    let app = infinity_openshell::router(runtime, config).await?;
+    let app = rap_openshell::router(runtime, config).await?;
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("serve");
     });

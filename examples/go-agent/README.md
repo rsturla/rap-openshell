@@ -12,7 +12,7 @@ tested lease, idle, restart, and journal behavior from `openshell-session`.
 Terminal 1, start the Rust tool server:
 
 ```shell
-cargo run --features cli --bin infinity-openshell -- serve \
+cargo run --features cli --bin rap-openshell -- serve \
   --gateway demo --base-url http://127.0.0.1:3001
 ```
 

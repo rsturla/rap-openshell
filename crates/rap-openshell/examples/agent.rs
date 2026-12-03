@@ -2,7 +2,7 @@
 //! a real OpenShell sandbox.
 //!
 //! ```shell
-//! OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example agent --features bootstrap
+//! OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example agent --features bootstrap
 //! ```
 
 use std::sync::Arc;
@@ -11,7 +11,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use infinity_agent_core::stores::{InMemoryConversationStore, InMemoryStateStore};
 use infinity_agent_core::system::{AgentEvent, AgentSystemBuilder, StaticModel};
-use infinity_openshell::{ServerConfig, configure_labels};
 use infinity_provider_protocol::{
     CompletionError, CompletionRequest, FinalResponse, Message, ModelEntry, ModelProvider,
     ModelStream, StreamChunk, ToolCall,
@@ -20,10 +19,11 @@ use infinity_rap_bridge::RapToolSet;
 use openshell_session::{
     BootstrapTokenSource, GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId,
 };
+use rap_openshell::{ServerConfig, configure_labels};
 use url::Url;
 
 const MODEL_ID: &str = "example-model";
-const TOOL_COMMAND: &str = "printf infinity-openshell-agent";
+const TOOL_COMMAND: &str = "printf rap-openshell-agent";
 const FINAL_TEXT: &str = "The sandbox ran successfully.";
 
 struct ScenarioModel;
@@ -114,7 +114,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Url::parse(&format!("http://127.0.0.1:{port}"))?,
         TenantId::new("example")?,
     );
-    let app = infinity_openshell::router(runtime, config).await?;
+    let app = rap_openshell::router(runtime, config).await?;
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("serve");
     });
@@ -173,7 +173,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             _ => {}
         }
     }
-    assert!(tool_text.contains("infinity-openshell-agent"));
+    assert!(tool_text.contains("rap-openshell-agent"));
     assert_eq!(final_text, FINAL_TEXT);
     println!("agent final response: {final_text}");
 

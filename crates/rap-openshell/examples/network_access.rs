@@ -5,7 +5,7 @@
 //!
 //! ```shell
 //! OPENSHELL_TEST_GATEWAY=demo \
-//!   cargo run -p infinity-openshell --example network_access --features bootstrap
+//!   cargo run -p rap-openshell --example network_access --features bootstrap
 //! ```
 //!
 //! The sandbox uses `curlimages/curl`, which supplies a non-root user and the

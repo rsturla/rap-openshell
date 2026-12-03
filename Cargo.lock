@@ -1958,55 +1958,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "infinity-openshell"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "aws-config",
- "aws-credential-types",
- "aws-sigv4",
- "aws-smithy-runtime-api",
- "axum",
- "bytes",
- "clap",
- "futures-util",
- "infinity-agent-core",
- "infinity-provider-protocol",
- "infinity-rap-bridge",
- "openshell-bootstrap",
- "openshell-session",
- "rap-client",
- "rap-protocol",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tower",
- "tracing",
- "tracing-subscriber",
- "url",
-]
-
-[[package]]
-name = "infinity-openshell-testkit"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "axum",
- "bytes",
- "infinity-openshell",
- "openshell-session",
- "rap-protocol",
- "serde_json",
- "tokio",
- "tower",
- "url",
-]
-
-[[package]]
 name = "infinity-provider-protocol"
 version = "0.2.0"
 source = "git+https://github.com/hydro-project/infinity?rev=97c2f06ea4715bd62577a0f25182aab88a54e76b#97c2f06ea4715bd62577a0f25182aab88a54e76b"
@@ -3363,6 +3314,55 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "rap-openshell"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sigv4",
+ "aws-smithy-runtime-api",
+ "axum",
+ "bytes",
+ "clap",
+ "futures-util",
+ "infinity-agent-core",
+ "infinity-provider-protocol",
+ "infinity-rap-bridge",
+ "openshell-bootstrap",
+ "openshell-session",
+ "rap-client",
+ "rap-protocol",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "rap-openshell-testkit"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bytes",
+ "rap-openshell",
+ "openshell-session",
+ "rap-protocol",
+ "serde_json",
+ "tokio",
+ "tower",
+ "url",
 ]
 
 [[package]]

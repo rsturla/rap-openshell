@@ -1,24 +1,25 @@
-# infinity-openshell
+# rap-openshell
 
-Elastic OpenShell sandbox sessions for agents built with the
-[Infinity](https://github.com/hydro-project/infinity) framework.
+A [Reactive Agent Protocol (RAP)](https://infinity.hydro.run/docs/rap/what-is-rap/)
+tool server for elastic OpenShell sandbox sessions.
 
 An agent thread gets one sandbox workspace. The sandbox stays ready while a tool
 call is in flight, stops when the thread goes idle, and starts again when the
 next call arrives. The filesystem survives the stop. The agent process does not
 need to.
 
-This repository is a library, not an agent runtime. Teams build their agent with
-Infinity and mount the OpenShell tool server into that process. The binary is a
-thin optional front end for teams that have no service to embed it in.
+Embed the tool server in a Rust service or run it as a standalone binary.
+[Infinity](https://github.com/hydro-project/infinity) is the reference
+integration. The Go example shows how to call the server over HTTP/JSON from
+a standalone agent.
 
 ## Crates
 
 | Crate | Role |
 |---|---|
 | `openshell-session` | Lease-managed OpenShell sandbox sessions, streaming exec, token refresh |
-| `infinity-openshell` | RAP tool server: discovery, invoke, journal, callback outbox, core tools |
-| `infinity-openshell-testkit` | Fake gateway and a ready-wired test server |
+| `rap-openshell` | RAP tool server: discovery, invoke, journal, callback outbox, core tools |
+| `rap-openshell-testkit` | Fake gateway and a ready-wired test server |
 
 ## Features
 
@@ -37,7 +38,7 @@ thin optional front end for teams that have no service to embed it in.
 ## Quick start: local, no gateway
 
 ```shell
-cargo run -p infinity-openshell --example fake_end_to_end
+cargo run -p rap-openshell --example fake_end_to_end
 ```
 
 This starts the real RAP router over the fake gateway and exercises exec, write,
@@ -46,15 +47,18 @@ read, and close.
 ## Quick start: binary
 
 ```shell
-cargo run --features cli --bin infinity-openshell -- \
+cargo run --features cli --bin rap-openshell -- \
   check --gateway demo --base-url http://127.0.0.1:3001 --journal ./journal.jsonl
 
-cargo run --features cli --bin infinity-openshell -- \
+cargo run --features cli --bin rap-openshell -- \
   serve --gateway demo --base-url http://127.0.0.1:3001 --journal ./journal.jsonl
 ```
 
 `--journal` is required. Use `--allow-ephemeral` only for a local development
 server with an in-memory journal.
+
+The CLI accepts `RAP_OPENSHELL_*` environment variables. Existing
+`INFINITY_OPENSHELL_*` variables are supported as fallbacks.
 
 Registration with Infinity:
 
@@ -104,27 +108,27 @@ All examples are runnable and were validated against the demo gateway.
 
 ```shell
 # Local, no gateway
-cargo run -p infinity-openshell --example fake_end_to_end
-cargo run -p infinity-openshell --example journal_recovery
-cargo run -p infinity-openshell --example sigv4_callback --features sigv4
+cargo run -p rap-openshell --example fake_end_to_end
+cargo run -p rap-openshell --example journal_recovery
+cargo run -p rap-openshell --example sigv4_callback --features sigv4
 
 # Live
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_session --features bootstrap
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_rap --features bootstrap
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_streaming --features bootstrap
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_cancel --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_session --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_rap --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_streaming --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_cancel --features bootstrap
 
 # Network access: provider profile, provider instance, custom image
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example network_access --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example network_access --features bootstrap
 
 # Create-time sandbox policy
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_policy --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_policy --features bootstrap
 
 # Archive and restore a workspace across sandbox deletion
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example snapshot_local --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example snapshot_local --features bootstrap
 
 # Full Infinity agent -> RAP -> OpenShell
-OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example agent --features bootstrap
+OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example agent --features bootstrap
 ```
 
 ### Go agent loop
@@ -135,7 +139,7 @@ URL, and never touches OpenShell.
 
 ```shell
 # Terminal 1
-cargo run --features cli --bin infinity-openshell -- serve \
+cargo run --features cli --bin rap-openshell -- serve \
   --gateway demo --base-url http://127.0.0.1:3001
 
 # Terminal 2

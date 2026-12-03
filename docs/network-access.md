@@ -127,7 +127,7 @@ Set `RuntimeConfig::image` or pass `--image` to the binary. It is mutually
 exclusive with a named template.
 
 ```shell
-cargo run --features cli --bin infinity-openshell -- serve \
+cargo run --features cli --bin rap-openshell -- serve \
   --gateway demo \
   --image curlimages/curl:8.10.1 \
   --provider infinity-example \
@@ -172,11 +172,11 @@ Clean up with `ProviderAdmin::delete_provider` and
 ```shell
 # Provider profile + provider instance + custom image.
 OPENSHELL_TEST_GATEWAY=demo \
-  cargo run -p infinity-openshell --example network_access --features bootstrap
+  cargo run -p rap-openshell --example network_access --features bootstrap
 
 # Create-time policy with no provider.
 OPENSHELL_TEST_GATEWAY=demo \
-  cargo run -p infinity-openshell --example live_policy --features bootstrap
+  cargo run -p rap-openshell --example live_policy --features bootstrap
 ```
 
 `network_access` prints a placeholder token, a `401` from the allowed GitHub

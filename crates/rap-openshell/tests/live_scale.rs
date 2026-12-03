@@ -12,7 +12,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use infinity_agent_core::stores::{InMemoryConversationStore, InMemoryStateStore};
 use infinity_agent_core::system::{AgentEvent, AgentSystemBuilder, StaticModel};
-use infinity_openshell::{ServerConfig, configure_labels};
 use infinity_provider_protocol::{
     CompletionError, CompletionRequest, FinalResponse, Message, ModelEntry, ModelProvider,
     ModelStream, StreamChunk, ToolCall,
@@ -21,6 +20,7 @@ use infinity_rap_bridge::RapToolSet;
 use openshell_session::{
     BootstrapTokenSource, GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId,
 };
+use rap_openshell::{ServerConfig, configure_labels};
 use url::Url;
 
 const AGENTS: usize = 10;
@@ -193,7 +193,7 @@ fn ten_agents_run_in_parallel() {
             Url::parse(&format!("http://127.0.0.1:{port}")).expect("base URL"),
             TenantId::new("scale").expect("tenant"),
         );
-        let app = infinity_openshell::router(runtime, config)
+        let app = rap_openshell::router(runtime, config)
             .await
             .expect("build the RAP router");
         tokio::spawn(async move {

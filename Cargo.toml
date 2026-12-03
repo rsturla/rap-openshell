@@ -2,8 +2,8 @@
 resolver = "2"
 members = [
     "crates/openshell-session",
-    "crates/infinity-openshell",
-    "crates/infinity-openshell-testkit",
+    "crates/rap-openshell",
+    "crates/rap-openshell-testkit",
 ]
 
 [workspace.package]
@@ -11,8 +11,8 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.94.1"
 license = "Apache-2.0"
-repository = "https://github.com/rsturla/infinity-openshell"
-homepage = "https://github.com/rsturla/infinity-openshell"
+repository = "https://github.com/rsturla/rap-openshell"
+homepage = "https://github.com/rsturla/rap-openshell"
 authors = ["Robert Sturla"]
 
 [workspace.dependencies]

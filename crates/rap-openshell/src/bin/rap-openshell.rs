@@ -1,23 +1,23 @@
 //! Operational entry point for the RAP server.
 //!
 //! The binary is a thin composition of the library. All configuration and
-//! lifecycle logic lives in `infinity-openshell` and `openshell-session`.
+//! lifecycle logic lives in `rap-openshell` and `openshell-session`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use infinity_openshell::{CallbackAuth, InboundAuth, ServerConfig, configure_labels};
 use openshell_session::{
     BootstrapTokenSource, GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime,
     TemplatePolicy, TenantId,
 };
+use rap_openshell::{CallbackAuth, InboundAuth, ServerConfig, configure_labels};
 use tracing_subscriber::EnvFilter;
 use url::Url;
 
 #[derive(Parser)]
-#[command(name = "infinity-openshell", version, about)]
+#[command(name = "rap-openshell", version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -42,15 +42,15 @@ struct ServeArgs {
     /// Address to bind the RAP server.
     #[arg(
         long,
-        env = "INFINITY_OPENSHELL_BIND",
+        env = config_env("RAP_OPENSHELL_BIND", "INFINITY_OPENSHELL_BIND"),
         default_value = "127.0.0.1:3001"
     )]
     bind: String,
     /// Public base URL advertised at discovery. Defaults to `http://{bind}`.
-    #[arg(long, env = "INFINITY_OPENSHELL_BASE_URL")]
+    #[arg(long, env = config_env("RAP_OPENSHELL_BASE_URL", "INFINITY_OPENSHELL_BASE_URL"))]
     base_url: Option<String>,
     /// Tenant used for every session key.
-    #[arg(long, env = "INFINITY_OPENSHELL_TENANT", default_value = "default")]
+    #[arg(long, env = config_env("RAP_OPENSHELL_TENANT", "INFINITY_OPENSHELL_TENANT"), default_value = "default")]
     tenant: String,
     /// Registered OpenShell gateway name. Loads the cached OIDC token and
     /// refreshes it, persisting rotated tokens.
@@ -78,10 +78,10 @@ struct ServeArgs {
     #[arg(long, env = "OPENSHELL_POLICY")]
     policy: Option<PathBuf>,
     /// Append-only journal path. Omit for an in-memory journal.
-    #[arg(long, env = "INFINITY_OPENSHELL_JOURNAL")]
+    #[arg(long, env = config_env("RAP_OPENSHELL_JOURNAL", "INFINITY_OPENSHELL_JOURNAL"))]
     journal: Option<PathBuf>,
     /// Require this bearer token on inbound RAP requests.
-    #[arg(long, env = "INFINITY_OPENSHELL_BEARER_TOKEN", hide_env_values = true)]
+    #[arg(long, env = config_env("RAP_OPENSHELL_BEARER_TOKEN", "INFINITY_OPENSHELL_BEARER_TOKEN"), hide_env_values = true)]
     bearer_token: Option<String>,
     /// Allow an unauthenticated server on a non-loopback bind. Development only.
     #[arg(long, default_value_t = false)]
@@ -209,6 +209,14 @@ impl ServeArgs {
     }
 }
 
+fn config_env(current: &'static str, legacy: &'static str) -> &'static str {
+    if std::env::var_os(current).is_none() && std::env::var_os(legacy).is_some() {
+        legacy
+    } else {
+        current
+    }
+}
+
 fn is_loopback_bind(bind: &str) -> bool {
     bind.parse::<std::net::SocketAddr>().map_or_else(
         |_| bind.starts_with("localhost:"),
@@ -227,7 +235,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Command::Check(args) => {
             let config = args.server_config()?;
-            infinity_openshell::preflight(&config).await?;
+            rap_openshell::preflight(&config).await?;
             let runtime = SessionRuntime::open(args.runtime_config()?).await?;
             drop(runtime);
             println!("ok");
@@ -236,9 +244,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let runtime = SessionRuntime::open(args.runtime_config()?).await?;
             let config = args.server_config()?;
             let bind = args.bind.clone();
-            let app = infinity_openshell::router(runtime, config).await?;
+            let app = rap_openshell::router(runtime, config).await?;
             let listener = tokio::net::TcpListener::bind(&bind).await?;
-            tracing::info!(address = %listener.local_addr()?, "Infinity OpenShell RAP server listening");
+            tracing::info!(address = %listener.local_addr()?, "OpenShell RAP server listening");
             axum::serve(listener, app)
                 .with_graceful_shutdown(async {
                     let _ = tokio::signal::ctrl_c().await;

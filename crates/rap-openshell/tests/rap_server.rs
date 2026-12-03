@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use tower::ServiceExt;
 use url::Url;
 
-use infinity_openshell::{
+use rap_openshell::{
     CallbackClient, CallbackError, FileJournal, InboundAuth, Journal, MemoryJournal, ServerConfig,
     router_with_callback,
 };

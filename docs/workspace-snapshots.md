@@ -159,12 +159,12 @@ metadata, and streams without a server-side copy of each file.
 
 ## Local filesystem example
 
-`crates/infinity-openshell/examples/snapshot_local.rs` implements a local store
+`crates/rap-openshell/examples/snapshot_local.rs` implements a local store
 and runs the full cycle:
 
 ```shell
 OPENSHELL_TEST_GATEWAY=demo \
-  cargo run -p infinity-openshell --example snapshot_local --features bootstrap
+  cargo run -p rap-openshell --example snapshot_local --features bootstrap
 ```
 
 It writes `work/state.txt`, closes the sandbox, acquires the same thread again,

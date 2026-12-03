@@ -9,8 +9,8 @@ Build a small workspace of crates, not one crate:
 | Crate | Role | Depends on Infinity? |
 |---|---|---|
 | `openshell-session` | Lease-managed OpenShell sandbox sessions: create, exec, read, write, idle, wake, delete | No |
-| `infinity-openshell` | RAP server adapter, streaming, cancellation, durable invocation journal, callback outbox | Yes (`rap-protocol`) |
-| `infinity-openshell-testkit` | Deterministic fake gateway, virtual clock, fault injection, contract helpers | No |
+| `rap-openshell` | RAP server adapter, streaming, cancellation, durable invocation journal, callback outbox | Yes (`rap-protocol`) |
+| `rap-openshell-testkit` | Deterministic fake gateway, virtual clock, fault injection, contract helpers | No |
 
 The binary teams run is their **agent binary**. The OpenShell tool server is a
 library mounted into it, not a separate product. A standalone server process is
@@ -27,10 +27,10 @@ This is the semantic the prototype was reaching for. It is not one sandbox per
 call, and it is not an immortal sandbox per thread.
 
 ```
-infinity-openshell/
+rap-openshell/
 ├── crates/openshell-session/
-├── crates/infinity-openshell/          # library only
-├── crates/infinity-openshell-testkit/
+├── crates/rap-openshell/          # library only
+├── crates/rap-openshell-testkit/
 ├── examples/
 │   ├── agent/                          # one binary: Infinity agent + embedded tool server
 │   └── split-service/                  # request-scoped agent + separate long-lived server
@@ -173,9 +173,10 @@ infinity.hydro.run/owner    = <replica-id>   (HA)
 
 Raw tenant and thread IDs do not go into labels. The journal keeps the mapping.
 
-These are the Infinity deployment labels. `openshell-session` is
+The adapter keeps the original deployment labels so it can adopt sandboxes
+created before the rename. `openshell-session` is
 product-neutral: it defaults to `managed-by=openshell-session` and an
-`openshell-session/*` label prefix. The `infinity-openshell` crate applies the
+`openshell-session/*` label prefix. The `rap-openshell` crate applies the
 Infinity policy with `configure_labels`, and CI checks that the core has no
 Infinity crate dependency.
 
@@ -537,7 +538,7 @@ the prototype's create race.
 `Tick` to each actor at a coarse interval (for example `min(idle_after, 30s)`).
 Tests inject a virtual clock through a `Clock` trait.
 
-## 5. RAP adapter: `infinity-openshell`
+## 5. RAP adapter: `rap-openshell`
 
 ### 5.1 Endpoints
 
@@ -799,7 +800,7 @@ expected), `loom` only if the actor uses lock-free hand-rolled structures.
   MSRV bumps are minor releases and are checked in CI.
 - `openshell-session` can reach `1.0` once the lifecycle contract and the
   `Gateway` trait are stable.
-- `infinity-openshell` stays `0.x` while `rap-protocol` is git-only. It cannot be
+- `rap-openshell` stays `0.x` while `rap-protocol` is git-only. It cannot be
   published to crates.io until Infinity publishes `rap-protocol`, unless the
   adapter vendors the wire types. If it vendors them, add a compile-time or
   snapshot compatibility test against the upstream crate.

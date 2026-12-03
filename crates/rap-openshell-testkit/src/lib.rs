@@ -1,4 +1,4 @@
-//! Test harness for the Infinity OpenShell RAP server.
+//! Test harness for the OpenShell RAP server.
 //!
 //! The kit wires a [`FakeGateway`] to the real RAP router. It is the same seam
 //! the production server uses, so an example or test exercises the actual
@@ -11,10 +11,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::Router;
-use infinity_openshell::{
+use openshell_session::{GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId};
+use rap_openshell::{
     CallbackClient, CallbackError, MemoryJournal, ServerConfig, router_with_callback,
 };
-use openshell_session::{GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId};
 use rap_protocol::{
     ProviderCallId, RapCallback, RapInvocation, RapSubscriptionEvent, RapToolResult, ThreadId,
     ToolCallId,

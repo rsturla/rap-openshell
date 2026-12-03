@@ -1,12 +1,12 @@
 [package]
-name = "infinity-openshell"
+name = "rap-openshell"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "RAP tool server that runs Infinity agent tools in OpenShell sandboxes"
+description = "RAP tool server for elastic OpenShell sandbox sessions"
 keywords = ["infinity", "openshell", "rap", "agents", "sandbox"]
 categories = ["development-tools", "api-bindings"]
 
@@ -39,8 +39,8 @@ tracing.workspace = true
 url.workspace = true
 
 [[bin]]
-name = "infinity-openshell"
-path = "src/bin/infinity-openshell.rs"
+name = "rap-openshell"
+path = "src/bin/rap-openshell.rs"
 required-features = ["cli"]
 
 [[example]]

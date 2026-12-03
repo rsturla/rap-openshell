@@ -1,7 +1,7 @@
 //! Live session lifecycle: create, exec, write, idle stop, start, close.
 //!
 //! ```shell
-//! OPENSHELL_TEST_GATEWAY=demo cargo run -p infinity-openshell --example live_session --features bootstrap
+//! OPENSHELL_TEST_GATEWAY=demo cargo run -p rap-openshell --example live_session --features bootstrap
 //! ```
 
 use std::sync::Arc;

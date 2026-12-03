@@ -1,18 +1,18 @@
 //! Local end-to-end example: the real RAP server over the fake gateway.
 //!
 //! ```shell
-//! cargo run -p infinity-openshell --example fake_end_to_end
+//! cargo run -p rap-openshell --example fake_end_to_end
 //! ```
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::Router;
-use infinity_openshell::{
-    CallbackClient, CallbackError, MemoryJournal, ServerConfig, router_with_callback,
-};
 use openshell_session::fake::FakeGateway;
 use openshell_session::{GatewayAuth, GatewayConfig, RuntimeConfig, SessionRuntime, TenantId};
+use rap_openshell::{
+    CallbackClient, CallbackError, MemoryJournal, ServerConfig, router_with_callback,
+};
 use rap_protocol::{
     ProviderCallId, RapCallback, RapInvocation, RapToolResult, ThreadId, ToolCallId,
 };

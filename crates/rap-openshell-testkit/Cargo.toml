@@ -1,12 +1,12 @@
 [package]
-name = "infinity-openshell-testkit"
+name = "rap-openshell-testkit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-description = "Test harness for the Infinity OpenShell RAP server"
+description = "Test harness for the OpenShell RAP server"
 keywords = ["infinity", "openshell", "rap", "testing"]
 categories = ["development-tools", "testing"]
 
@@ -14,7 +14,7 @@ categories = ["development-tools", "testing"]
 async-trait.workspace = true
 axum.workspace = true
 bytes.workspace = true
-infinity-openshell = { path = "../infinity-openshell" }
+rap-openshell = { path = "../rap-openshell" }
 openshell-session = { path = "../openshell-session", features = ["testkit"] }
 rap-protocol.workspace = true
 serde_json.workspace = true
