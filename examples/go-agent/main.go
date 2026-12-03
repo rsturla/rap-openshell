@@ -7,7 +7,7 @@
 // Run the Rust server first:
 //
 //	cargo run --features cli --bin rap-openshell -- serve \
-//	  --gateway demo --base-url http://127.0.0.1:3001
+//	  --gateway demo --base-url http://127.0.0.1:3001 --journal ./examples/go-agent/rap-journal.jsonl
 //
 // Then run this program:
 //
@@ -18,7 +18,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -30,6 +32,7 @@ import (
 
 const (
 	defaultRapURL = "http://127.0.0.1:3001"
+	workspaceTool = "check_workspace"
 	marker        = "go-agent-ok"
 )
 
@@ -60,9 +63,18 @@ func main() {
 	}
 }
 
-func run() error {
+func run() (runErr error) {
 	base := strings.TrimRight(env("RAP_URL", defaultRapURL), "/")
 	token := os.Getenv("RAP_TOKEN")
+	journal, err := os.OpenFile(env("AGENT_JOURNAL", "agent-journal.jsonl"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		return fmt.Errorf("open agent journal: %w", err)
+	}
+	defer func() {
+		if err := journal.Close(); err != nil {
+			runErr = errors.Join(runErr, fmt.Errorf("close agent journal: %w", err))
+		}
+	}()
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -95,16 +107,42 @@ func run() error {
 		_ = server.Shutdown(context.Background())
 	}()
 
-	now := time.Now().UnixNano()
-	callID := fmt.Sprintf("go-call-%d", now)
-	threadID := fmt.Sprintf("go-thread-%d", now)
+	threadID := "go-thread-" + rand.Text()
+	record := toolJournalRecord{
+		Kind:             "tool_started",
+		Tool:             workspaceTool,
+		ToolInvocationID: "go-tool-" + rand.Text(),
+		ThreadID:         threadID,
+	}
+	if err := appendToolRecord(journal, record); err != nil {
+		return err
+	}
+
 	call := invocation{
 		Operation:   "openshell_exec",
 		Arguments:   json.RawMessage(`{"command":["sh","-c","printf ` + marker + `"]}`),
-		ID:          callID,
+		ID:          "go-rap-" + rand.Text(),
 		CallbackURL: fmt.Sprintf("http://127.0.0.1:%d/callback", port),
 		GroupID:     threadID,
 	}
+	dispatched := record
+	dispatched.Kind = "rap_dispatch"
+	dispatched.RAPInvocationID = call.ID
+	dispatched.Operation = call.Operation
+	if err := appendToolRecord(journal, dispatched); err != nil {
+		return err
+	}
+
+	toolErr := invokeSandbox(base, token, call, callbacks)
+	record.Kind = "tool_finished"
+	record.Outcome = "succeeded"
+	if toolErr != nil {
+		record.Outcome = "failed"
+	}
+	return errors.Join(toolErr, appendToolRecord(journal, record))
+}
+
+func invokeSandbox(base, token string, call invocation, callbacks <-chan callback) error {
 	body, err := json.Marshal(call)
 	if err != nil {
 		return err
@@ -136,16 +174,19 @@ func run() error {
 		case message := <-callbacks:
 			switch message.Type {
 			case "subscription_event":
+				if message.ToolCallID != call.ID || message.GroupID != call.GroupID {
+					continue
+				}
 				final := message.Final != nil && *message.Final
 				fmt.Printf("event final=%t: %s\n", final, message.Text)
 			case "tool_result":
-				if message.ID != callID {
+				if message.ID != call.ID || message.GroupID != call.GroupID {
 					continue
 				}
 				fmt.Printf("result:\n%s\n", message.Text)
-				closeThread(base, token, threadID)
-				if !strings.Contains(message.Text, marker) {
-					return fmt.Errorf("result did not contain %q", marker)
+				closeThread(base, token, call.GroupID)
+				if !strings.Contains(message.Text, marker) || !strings.HasSuffix(message.Text, "\n[exit 0]") {
+					return fmt.Errorf("%s did not complete successfully", workspaceTool)
 				}
 				return nil
 			}

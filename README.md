@@ -140,7 +140,8 @@ URL, and never touches OpenShell.
 ```shell
 # Terminal 1
 cargo run --features cli --bin rap-openshell -- serve \
-  --gateway demo --base-url http://127.0.0.1:3001
+  --gateway demo --base-url http://127.0.0.1:3001 \
+  --journal ./examples/go-agent/rap-journal.jsonl
 
 # Terminal 2
 cd examples/go-agent
