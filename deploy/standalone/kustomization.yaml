@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - journal.yaml
+configMapGenerator:
+  - name: rap-openshell
+    literals:
+      - RAP_OPENSHELL_BASE_URL=https://rap.example.com
+      - RAP_CALLBACK_HOST=agent.example.com

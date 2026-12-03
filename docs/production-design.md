@@ -1,6 +1,8 @@
 # Production design: elastic OpenShell sandboxes for Infinity agents
 
-Status: design proposal. Supersedes the prototype in `src/`.
+Status: design proposal. Supersedes the prototype in `src/`. See the
+[current deployment instructions](../deploy/README.md) for the standalone
+CLI and Kubernetes manifests.
 
 ## 1. Summary
 
