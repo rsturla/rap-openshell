@@ -18,7 +18,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,20 +31,8 @@ import (
 
 const (
 	defaultRapURL = "http://127.0.0.1:3001"
-	workspaceTool = "check_workspace"
 	marker        = "go-agent-ok"
 )
-
-type invocation struct {
-	Operation       string          `json:"operation"`
-	Arguments       json.RawMessage `json:"arguments"`
-	ID              string          `json:"id"`
-	CallID          *string         `json:"call_id"`
-	CallbackURL     string          `json:"callback_url"`
-	GroupID         string          `json:"group_id"`
-	UserID          *string         `json:"user_id,omitempty"`
-	ThreadAncestors []string        `json:"thread_ancestors,omitempty"`
-}
 
 type callback struct {
 	Type       string `json:"type"`
@@ -84,7 +71,7 @@ func run() (runErr error) {
 	callbacks := make(chan callback, 16)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/callback", func(writer http.ResponseWriter, request *http.Request) {
+	mux.HandleFunc("POST /callback", func(writer http.ResponseWriter, request *http.Request) {
 		defer request.Body.Close()
 		body, err := io.ReadAll(io.LimitReader(request.Body, 4<<20))
 		if err != nil {
@@ -96,8 +83,12 @@ func run() (runErr error) {
 			http.Error(writer, "cannot decode callback", http.StatusBadRequest)
 			return
 		}
-		callbacks <- message
-		writer.WriteHeader(http.StatusNoContent)
+		select {
+		case callbacks <- message:
+			writer.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(writer, "callback queue is full", http.StatusServiceUnavailable)
+		}
 	})
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go func() {
@@ -107,93 +98,35 @@ func run() (runErr error) {
 		_ = server.Shutdown(context.Background())
 	}()
 
-	threadID := "go-thread-" + rand.Text()
-	record := toolJournalRecord{
-		Kind:             "tool_started",
-		Tool:             workspaceTool,
-		ToolInvocationID: "go-tool-" + rand.Text(),
-		ThreadID:         threadID,
+	rap := &rapClient{
+		baseURL:         base,
+		token:           token,
+		http:            &http.Client{Timeout: 30 * time.Second},
+		callbackURL:     fmt.Sprintf("http://127.0.0.1:%d/callback", port),
+		callbacks:       callbacks,
+		callbackTimeout: 2 * time.Minute,
 	}
-	if err := appendToolRecord(journal, record); err != nil {
-		return err
-	}
-
-	call := invocation{
-		Operation:   "openshell_exec",
-		Arguments:   json.RawMessage(`{"command":["sh","-c","printf ` + marker + `"]}`),
-		ID:          "go-rap-" + rand.Text(),
-		CallbackURL: fmt.Sprintf("http://127.0.0.1:%d/callback", port),
-		GroupID:     threadID,
-	}
-	dispatched := record
-	dispatched.Kind = "rap_dispatch"
-	dispatched.RAPInvocationID = call.ID
-	dispatched.Operation = call.Operation
-	if err := appendToolRecord(journal, dispatched); err != nil {
-		return err
-	}
-
-	toolErr := invokeSandbox(base, token, call, callbacks)
-	record.Kind = "tool_finished"
-	record.Outcome = "succeeded"
-	if toolErr != nil {
-		record.Outcome = "failed"
-	}
-	return errors.Join(toolErr, appendToolRecord(journal, record))
+	runner := newToolRunner(rap, func(event toolEvent) error {
+		return appendToolRecord(journal, event)
+	})
+	defer func() {
+		if rap.acknowledged {
+			closeThread(base, token, runner.threadID)
+		}
+	}()
+	return runner.run("check_workspace", checkWorkspace)
 }
 
-func invokeSandbox(base, token string, call invocation, callbacks <-chan callback) error {
-	body, err := json.Marshal(call)
+func checkWorkspace(call toolCall) error {
+	result, err := call.invoke("openshell_exec", map[string][]string{"command": {"sh", "-c", "printf " + marker}})
 	if err != nil {
 		return err
 	}
-
-	request, err := http.NewRequest(http.MethodPost, base+"/invoke", bytes.NewReader(body))
-	if err != nil {
-		return err
+	fmt.Printf("result:\n%s\n", result)
+	if !strings.Contains(result, marker) || !strings.HasSuffix(result, "\n[exit 0]") {
+		return fmt.Errorf("check_workspace did not complete successfully")
 	}
-	request.Header.Set("content-type", "application/json")
-	if token != "" {
-		request.Header.Set("authorization", "Bearer "+token)
-	}
-	client := &http.Client{Timeout: 30 * time.Second}
-	response, err := client.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	ack, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("invoke returned %s: %s", response.Status, ack)
-	}
-	fmt.Printf("ack: %s\n", response.Status)
-
-	deadline := time.After(2 * time.Minute)
-	for {
-		select {
-		case message := <-callbacks:
-			switch message.Type {
-			case "subscription_event":
-				if message.ToolCallID != call.ID || message.GroupID != call.GroupID {
-					continue
-				}
-				final := message.Final != nil && *message.Final
-				fmt.Printf("event final=%t: %s\n", final, message.Text)
-			case "tool_result":
-				if message.ID != call.ID || message.GroupID != call.GroupID {
-					continue
-				}
-				fmt.Printf("result:\n%s\n", message.Text)
-				closeThread(base, token, call.GroupID)
-				if !strings.Contains(message.Text, marker) || !strings.HasSuffix(message.Text, "\n[exit 0]") {
-					return fmt.Errorf("%s did not complete successfully", workspaceTool)
-				}
-				return nil
-			}
-		case <-deadline:
-			return fmt.Errorf("timed out waiting for the tool result")
-		}
-	}
+	return nil
 }
 
 func closeThread(base, token, threadID string) {

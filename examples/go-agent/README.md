@@ -50,14 +50,25 @@ exercise the network example instead.
 
 ## Trace a tool call across the two journals
 
-The Go loop runs an agent-facing tool called `check_workspace`. It probes the
-thread's sandbox by calling `openshell_exec`. Each run appends three records to
-`agent-journal.jsonl`:
+The dispatcher runs `check_workspace` by name. The tool calls
+`call.invoke` with a RAP operation and its arguments, then checks the result.
+The dispatcher and RAP client record the
+lifecycle automatically:
 
-1. `tool_started` records the tool name, thread ID, and agent tool invocation ID.
-2. `rap_dispatch` adds the RAP invocation ID and operation before the HTTP request.
-3. `tool_finished` records the Go loop's outcome. A transport failure or timeout
-   can leave the sandbox outcome unknown.
+| Event | What it records |
+|---|---|
+| `tool_started` | Tool name, thread ID, and agent invocation ID, before the tool runs |
+| `rap_dispatch` | Intended RAP operation and its invocation ID, before the HTTP request |
+| `rap_acknowledged` | The client received HTTP 200 from the RAP server |
+| `rap_result_received` | The client received a final result matching the thread and invocation IDs |
+| `rap_error` | The RAP call ended without a matching result |
+| `tool_finished` | The outcome seen by the agent, including tools that never call RAP |
+
+A successful sandbox call produces the first four events and
+`tool_finished`. An explicit rejection records a failure. A transport error,
+server error, or callback timeout records an unknown outcome because the
+server could already be processing the call. Receiving a RAP result only
+confirms receipt. The tool interprets whether that result means success.
 
 Records also carry UTC timestamps. To find the corresponding server events, run
 this from `examples/go-agent` after a successful call:
@@ -69,8 +80,9 @@ jq -c --arg id "$rap_id" 'select(.id == $id)' rap-journal.jsonl
 
 The Go file stores tool names, IDs, and outcomes. The server file holds the
 sandbox operation's arguments and result. The Go example syncs each event
-before proceeding. The example assumes one writer per agent journal file.
-Agent recovery, repair after an interrupted write, and retention are outside
+before proceeding. A journal write failure before dispatch prevents the
+request. The example assumes one writer and sequential tool calls per agent
+journal file. Agent recovery, repair after an interrupted write, and retention are outside
 the scope of the example. The Rust server handles recovery for the sandbox call.
 
 ## Go OpenShell SDK
